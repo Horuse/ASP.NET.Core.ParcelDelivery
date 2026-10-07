@@ -1,0 +1,15 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: parcel-delivery-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: parcel-delivery-db
+    ports:
+      - "5433:5432"
+    volumes:
+      - parcel-delivery-data:/var/lib/postgresql/data
+
+volumes:
+  parcel-delivery-data:
