@@ -1,41 +1,45 @@
 using Application.Common.Interfaces;
 using Domain.Parcels;
+using Microsoft.EntityFrameworkCore;
 
 namespace Infrastructure.Persistence.Repositories;
 
-public class ParcelRepository : IParcelRepository
+public class ParcelRepository(ApplicationDbContext context) : IParcelRepository
 {
-    private readonly List<Parcel> _parcels = [];
-
-    public Task<IReadOnlyList<Parcel>> GetAll(CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<Parcel>> GetAll(CancellationToken cancellationToken)
     {
-        return Task.FromResult<IReadOnlyList<Parcel>>(_parcels.ToList());
+        return await context.Parcels.ToListAsync(cancellationToken);
     }
 
-    public Task<Parcel?> GetById(Guid id, CancellationToken cancellationToken)
+    public async Task<Parcel?> GetById(Guid id, CancellationToken cancellationToken)
     {
-        return Task.FromResult(_parcels.FirstOrDefault(x => x.Id == id));
+        return await context.Parcels.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
     }
 
-    public Task<Parcel?> GetByTrackingNumber(string trackingNumber, CancellationToken cancellationToken)
+    public async Task<Parcel?> GetByTrackingNumber(string trackingNumber, CancellationToken cancellationToken)
     {
-        return Task.FromResult(_parcels.FirstOrDefault(x => x.TrackingNumber == trackingNumber));
+        return await context.Parcels.FirstOrDefaultAsync(x => x.TrackingNumber == trackingNumber, cancellationToken);
     }
 
-    public Task<Parcel> Add(Parcel parcel, CancellationToken cancellationToken)
+    public async Task<Parcel> Add(Parcel parcel, CancellationToken cancellationToken)
     {
-        _parcels.Add(parcel);
-        return Task.FromResult(parcel);
+        await context.Parcels.AddAsync(parcel, cancellationToken);
+        await context.SaveChangesAsync(cancellationToken);
+
+        return parcel;
     }
 
-    public Task<Parcel> Update(Parcel parcel, CancellationToken cancellationToken)
+    public async Task<Parcel> Update(Parcel parcel, CancellationToken cancellationToken)
     {
-        return Task.FromResult(parcel);
+        context.Parcels.Update(parcel);
+        await context.SaveChangesAsync(cancellationToken);
+
+        return parcel;
     }
 
-    public Task Delete(Parcel parcel, CancellationToken cancellationToken)
+    public async Task Delete(Parcel parcel, CancellationToken cancellationToken)
     {
-        _parcels.Remove(parcel);
-        return Task.CompletedTask;
+        context.Parcels.Remove(parcel);
+        await context.SaveChangesAsync(cancellationToken);
     }
 }
