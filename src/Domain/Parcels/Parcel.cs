@@ -2,7 +2,7 @@ namespace Domain.Parcels;
 
 public class Parcel
 {
-    public Guid Id { get; }
+    public ParcelId Id { get; }
     public string TrackingNumber { get; private set; }
     public string RecipientName { get; private set; }
     public decimal Weight { get; private set; }
@@ -11,7 +11,7 @@ public class Parcel
     public DateTime CreatedAt { get; }
 
     private Parcel(
-        Guid id, string trackingNumber, string recipientName, decimal weight, ParcelStatus status,
+        ParcelId id, string trackingNumber, string recipientName, decimal weight, ParcelStatus status,
         DateTime? shippedAt, DateTime createdAt
     )
     {
@@ -19,13 +19,16 @@ public class Parcel
             weight, status, shippedAt, createdAt);
     }
 
-    public static Parcel New(Guid id, string trackingNumber, string recipientName, decimal weight)
+    public static Parcel New(ParcelId id, string trackingNumber, string recipientName, decimal weight)
     {
         return new Parcel(id, trackingNumber, recipientName, weight, ParcelStatus.Created, null, DateTime.UtcNow);
     }
 
-    public void UpdateDetails(string recipientName, decimal weight, ParcelStatus status, DateTime? shippedAt)
+    public void UpdateDetails(
+        string trackingNumber, string recipientName, decimal weight, ParcelStatus status, DateTime? shippedAt
+    )
     {
-        (RecipientName, Weight, Status, ShippedAt) = (recipientName, weight, status, shippedAt);
+        (TrackingNumber, RecipientName, Weight, Status, ShippedAt) =
+            (trackingNumber, recipientName, weight, status, shippedAt);
     }
 }

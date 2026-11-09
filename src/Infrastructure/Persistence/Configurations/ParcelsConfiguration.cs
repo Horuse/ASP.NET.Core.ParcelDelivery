@@ -10,6 +10,7 @@ public class ParcelsConfiguration : IEntityTypeConfiguration<Parcel>
     public void Configure(EntityTypeBuilder<Parcel> builder)
     {
         builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).HasConversion(x => x.Value, x => new ParcelId(x));
 
         builder.Property(x => x.TrackingNumber)
             .HasColumnType("varchar(20)")

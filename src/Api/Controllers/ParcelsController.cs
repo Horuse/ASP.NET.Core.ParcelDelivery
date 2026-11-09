@@ -1,28 +1,32 @@
 using Api.Dtos;
-using Application.Parcels.Services.Abstract;
+using Api.Modules.Errors;
+using Application.Common.Interfaces.Queries;
+using Application.Parcels.Commands;
+using Domain.Parcels;
+using MediatR;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Api.Controllers;
 
 [Route("parcels")]
 [ApiController]
-public class ParcelsController(IParcelService parcelService) : ControllerBase
+public class ParcelsController(ISender sender, IParcelQueries parcelQueries) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<ParcelDto>>> GetParcels(CancellationToken cancellationToken)
     {
-        var parcels = await parcelService.GetParcels(cancellationToken);
+        var parcels = await parcelQueries.GetAll(cancellationToken);
         return parcels.Select(ParcelDto.FromDomainModel).ToList();
     }
 
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<ParcelDto>> GetParcel(Guid id, CancellationToken cancellationToken)
     {
-        var parcel = await parcelService.GetParcel(id, cancellationToken);
-        if (parcel is null)
-            return NotFound();
+        var parcel = await parcelQueries.GetById(new ParcelId(id), cancellationToken);
 
-        return ParcelDto.FromDomainModel(parcel);
+        return parcel.Match<ActionResult<ParcelDto>>(
+            p => ParcelDto.FromDomainModel(p),
+            () => NotFound());
     }
 
     [HttpPost]
@@ -30,17 +34,18 @@ public class ParcelsController(IParcelService parcelService) : ControllerBase
         [FromBody] CreateParcelDto request,
         CancellationToken cancellationToken)
     {
-        try
+        var input = new CreateParcelCommand
         {
-            var parcel = await parcelService.Add(request.RecipientName, request.Weight, cancellationToken);
-            var dto = ParcelDto.FromDomainModel(parcel);
+            TrackingNumber = request.TrackingNumber,
+            RecipientName = request.RecipientName,
+            Weight = request.Weight
+        };
 
-            return CreatedAtAction(nameof(GetParcel), new { id = dto.Id }, dto);
-        }
-        catch (ArgumentException exception)
-        {
-            return Conflict(exception.Message);
-        }
+        var result = await sender.Send(input, cancellationToken);
+
+        return result.Match<ActionResult<ParcelDto>>(
+            p => CreatedAtAction(nameof(GetParcel), new { id = p.Id.Value }, ParcelDto.FromDomainModel(p)),
+            e => e.ToObjectResult());
     }
 
     [HttpPut("{id:guid}")]
@@ -49,21 +54,35 @@ public class ParcelsController(IParcelService parcelService) : ControllerBase
         [FromBody] UpdateParcelDto request,
         CancellationToken cancellationToken)
     {
-        var parcel = await parcelService.Update(
-            id, request.RecipientName, request.Weight, request.Status, request.ShippedAt, cancellationToken);
-        if (parcel is null)
-            return NotFound();
+        var input = new UpdateParcelCommand
+        {
+            ParcelId = id,
+            TrackingNumber = request.TrackingNumber,
+            RecipientName = request.RecipientName,
+            Weight = request.Weight,
+            Status = request.Status,
+            ShippedAt = request.ShippedAt
+        };
 
-        return ParcelDto.FromDomainModel(parcel);
+        var result = await sender.Send(input, cancellationToken);
+
+        return result.Match<ActionResult<ParcelDto>>(
+            p => ParcelDto.FromDomainModel(p),
+            e => e.ToObjectResult());
     }
 
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> DeleteParcel(Guid id, CancellationToken cancellationToken)
     {
-        var deleted = await parcelService.Delete(id, cancellationToken);
-        if (!deleted)
-            return NotFound();
+        var input = new DeleteParcelCommand
+        {
+            ParcelId = id
+        };
 
-        return NoContent();
+        var result = await sender.Send(input, cancellationToken);
+
+        return result.Match<IActionResult>(
+            _ => NoContent(),
+            e => e.ToObjectResult());
     }
 }

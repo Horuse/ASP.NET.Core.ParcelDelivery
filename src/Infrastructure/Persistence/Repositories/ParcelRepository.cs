@@ -1,24 +1,30 @@
-using Application.Common.Interfaces;
+using Application.Common.Interfaces.Queries;
+using Application.Common.Interfaces.Repositories;
 using Domain.Parcels;
+using LanguageExt;
 using Microsoft.EntityFrameworkCore;
 
 namespace Infrastructure.Persistence.Repositories;
 
-public class ParcelRepository(ApplicationDbContext context) : IParcelRepository
+public class ParcelRepository(ApplicationDbContext context) : IParcelRepository, IParcelQueries
 {
     public async Task<IReadOnlyList<Parcel>> GetAll(CancellationToken cancellationToken)
     {
         return await context.Parcels.ToListAsync(cancellationToken);
     }
 
-    public async Task<Parcel?> GetById(Guid id, CancellationToken cancellationToken)
+    public async Task<Option<Parcel>> GetById(ParcelId id, CancellationToken cancellationToken)
     {
-        return await context.Parcels.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+        var entity = await context.Parcels.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+
+        return entity ?? Option<Parcel>.None;
     }
 
-    public async Task<Parcel?> GetByTrackingNumber(string trackingNumber, CancellationToken cancellationToken)
+    public async Task<Option<Parcel>> GetByTrackingNumber(string trackingNumber, CancellationToken cancellationToken)
     {
-        return await context.Parcels.FirstOrDefaultAsync(x => x.TrackingNumber == trackingNumber, cancellationToken);
+        var entity = await context.Parcels.FirstOrDefaultAsync(x => x.TrackingNumber == trackingNumber, cancellationToken);
+
+        return entity ?? Option<Parcel>.None;
     }
 
     public async Task<Parcel> Add(Parcel parcel, CancellationToken cancellationToken)
