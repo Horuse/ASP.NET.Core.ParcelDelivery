@@ -1,5 +1,7 @@
+using Application.Common.Interfaces;
 using Application.Common.Interfaces.Repositories;
 using Application.Parcels.Exceptions;
+using Domain.Branches;
 using Domain.Parcels;
 using LanguageExt;
 using MediatR;
@@ -11,13 +13,19 @@ public record UpdateParcelCommand : IRequest<Either<ParcelException, Parcel>>
 {
     public required Guid ParcelId { get; init; }
     public required string TrackingNumber { get; init; }
+    public required string Description { get; init; }
     public required string RecipientName { get; init; }
     public required decimal Weight { get; init; }
     public required ParcelStatus Status { get; init; }
     public required DateTime? ShippedAt { get; init; }
+    public required IReadOnlyList<Guid> BranchIds { get; init; }
+    public ParcelDimensionsInput? Dimensions { get; init; }
 }
 
-public class UpdateParcelCommandHandler(IParcelRepository parcelRepository)
+public class UpdateParcelCommandHandler(
+    IParcelRepository parcelRepository,
+    IBranchRepository branchRepository,
+    IUnitOfWork unitOfWork)
     : IRequestHandler<UpdateParcelCommand, Either<ParcelException, Parcel>>
 {
     public async Task<Either<ParcelException, Parcel>> Handle(
@@ -26,12 +34,31 @@ public class UpdateParcelCommandHandler(IParcelRepository parcelRepository)
     )
     {
         var parcelId = new ParcelId(request.ParcelId);
-        var parcel = await parcelRepository.GetById(parcelId, cancellationToken);
+        var branchIds = request.BranchIds.Select(x => new BranchId(x)).ToList();
 
-        return await parcel.MatchAsync(
-            p => CheckDuplicates(p.Id, request.TrackingNumber, cancellationToken)
-                .BindAsync(_ => UpdateEntity(p, request, cancellationToken)),
-            () => new ParcelNotFoundException(parcelId));
+        await using var transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
+
+        try
+        {
+            var parcel = await parcelRepository.GetById(parcelId, cancellationToken);
+
+            var result = await parcel.MatchAsync(
+                p => CheckDuplicates(p.Id, request.TrackingNumber, cancellationToken)
+                    .BindAsync(_ => branchRepository.GetRouteBranches(p.Id, branchIds, cancellationToken))
+                    .BindAsync(_ => UpdateEntity(p, request, branchIds, cancellationToken)),
+                () => new ParcelNotFoundException(parcelId));
+
+            await result.Match(
+                _ => transaction.CommitAsync(cancellationToken),
+                _ => transaction.RollbackAsync(cancellationToken));
+
+            return result;
+        }
+        catch (Exception exception)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            return new ParcelUnhandledException(parcelId, exception);
+        }
     }
 
     private async Task<Either<ParcelException, Unit>> CheckDuplicates(
@@ -50,13 +77,16 @@ public class UpdateParcelCommandHandler(IParcelRepository parcelRepository)
     private async Task<Either<ParcelException, Parcel>> UpdateEntity(
         Parcel parcel,
         UpdateParcelCommand request,
+        IReadOnlyList<BranchId> branchIds,
         CancellationToken cancellationToken
     )
     {
         try
         {
-            parcel.UpdateDetails(
-                request.TrackingNumber, request.RecipientName, request.Weight, request.Status, request.ShippedAt);
+            var dimensions = request.Dimensions?.ToDomainModel() ?? ParcelDimensions.Empty();
+            parcel.UpdateDetails(request.TrackingNumber, request.Description, request.RecipientName, request.Weight,
+                request.Status, request.ShippedAt, dimensions, branchIds);
+
             return await parcelRepository.Update(parcel, cancellationToken);
         }
         catch (Exception exception)
