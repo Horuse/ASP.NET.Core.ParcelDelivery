@@ -17,15 +17,51 @@ namespace Infrastructure.Persistence.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "9.0.10")
+                .HasAnnotation("ProductVersion", "10.0.12")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Domain.Branches.Branch", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Address")
+                        .IsRequired()
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("address");
+
+                    b.Property<string>("City")
+                        .IsRequired()
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("city");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("timezone('utc', now())");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("name");
+
+                    b.HasKey("Id")
+                        .HasName("pk_branches");
+
+                    b.HasIndex("Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_branches_name");
+
+                    b.ToTable("branches", (string)null);
+                });
+
             modelBuilder.Entity("Domain.Parcels.Parcel", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -34,6 +70,11 @@ namespace Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at")
                         .HasDefaultValueSql("timezone('utc', now())");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("varchar(500)")
+                        .HasColumnName("description");
 
                     b.Property<string>("RecipientName")
                         .IsRequired()
@@ -51,8 +92,12 @@ namespace Infrastructure.Persistence.Migrations
 
                     b.Property<string>("TrackingNumber")
                         .IsRequired()
-                        .HasColumnType("varchar(20)")
+                        .HasColumnType("varchar(255)")
                         .HasColumnName("tracking_number");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
 
                     b.Property<decimal>("Weight")
                         .HasColumnType("numeric(10,2)")
@@ -66,6 +111,128 @@ namespace Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_parcels_tracking_number");
 
                     b.ToTable("parcels", (string)null);
+                });
+
+            modelBuilder.Entity("Domain.Parcels.ParcelBranch", b =>
+                {
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("branch_id");
+
+                    b.Property<Guid>("ParcelId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("parcel_id");
+
+                    b.Property<int>("StopOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("stop_order");
+
+                    b.HasKey("BranchId", "ParcelId")
+                        .HasName("pk_parcel_branches");
+
+                    b.HasIndex("ParcelId")
+                        .HasDatabaseName("ix_parcel_branches_parcel_id");
+
+                    b.ToTable("parcel_branches", (string)null);
+                });
+
+            modelBuilder.Entity("Domain.Parcels.ParcelPhoto", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("timezone('utc', now())");
+
+                    b.Property<string>("OriginalName")
+                        .IsRequired()
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("original_name");
+
+                    b.Property<Guid>("ParcelId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("parcel_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_parcel_photos");
+
+                    b.HasIndex("ParcelId")
+                        .HasDatabaseName("ix_parcel_photos_parcel_id");
+
+                    b.ToTable("parcel_photos", (string)null);
+                });
+
+            modelBuilder.Entity("Domain.Parcels.Parcel", b =>
+                {
+                    b.OwnsOne("Domain.Parcels.ParcelDimensions", "Dimensions", b1 =>
+                        {
+                            b1.Property<Guid>("ParcelId");
+
+                            b1.Property<decimal?>("DeclaredValue");
+
+                            b1.Property<decimal?>("HeightCm");
+
+                            b1.Property<decimal?>("LengthCm");
+
+                            b1.Property<decimal?>("WidthCm");
+
+                            b1.HasKey("ParcelId");
+
+                            b1.ToTable("parcels");
+
+                            b1
+                                .ToJson("dimensions")
+                                .HasColumnType("jsonb");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ParcelId")
+                                .HasConstraintName("fk_parcels_parcels_id");
+                        });
+
+                    b.Navigation("Dimensions")
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Domain.Parcels.ParcelBranch", b =>
+                {
+                    b.HasOne("Domain.Branches.Branch", "Branch")
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_parcel_branches_branches_branch_id");
+
+                    b.HasOne("Domain.Parcels.Parcel", "Parcel")
+                        .WithMany("Route")
+                        .HasForeignKey("ParcelId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_parcel_branches_parcels_parcel_id");
+
+                    b.Navigation("Branch");
+
+                    b.Navigation("Parcel");
+                });
+
+            modelBuilder.Entity("Domain.Parcels.ParcelPhoto", b =>
+                {
+                    b.HasOne("Domain.Parcels.Parcel", null)
+                        .WithMany("Photos")
+                        .HasForeignKey("ParcelId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_parcel_photos_parcels_parcel_id");
+                });
+
+            modelBuilder.Entity("Domain.Parcels.Parcel", b =>
+                {
+                    b.Navigation("Photos");
+
+                    b.Navigation("Route");
                 });
 #pragma warning restore 612, 618
         }
