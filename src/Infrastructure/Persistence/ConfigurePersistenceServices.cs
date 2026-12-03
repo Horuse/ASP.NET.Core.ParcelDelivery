@@ -1,3 +1,4 @@
+using Application.Common.Interfaces;
 using Application.Common.Interfaces.Queries;
 using Application.Common.Interfaces.Repositories;
 using Infrastructure.Persistence.Repositories;
@@ -38,5 +39,12 @@ public static class ConfigurePersistenceServices
         services.AddScoped<ParcelRepository>();
         services.AddScoped<IParcelRepository>(provider => provider.GetRequiredService<ParcelRepository>());
         services.AddScoped<IParcelQueries>(provider => provider.GetRequiredService<ParcelRepository>());
+
+        services.AddScoped<BranchRepository>();
+        services.AddScoped<IBranchRepository>(provider => provider.GetRequiredService<BranchRepository>());
+        services.AddScoped<IBranchQueries>(provider => provider.GetRequiredService<BranchRepository>());
+
+        services.AddScoped<IParcelPhotoRepository, ParcelPhotoRepository>();
+        services.AddScoped<IUnitOfWork, UnitOfWork>();
     }
 }
