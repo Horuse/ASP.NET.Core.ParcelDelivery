@@ -1,4 +1,5 @@
 using System.Reflection;
+using Domain.Branches;
 using Domain.Parcels;
 using Microsoft.EntityFrameworkCore;
 
@@ -8,6 +9,9 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     : DbContext(options)
 {
     public DbSet<Parcel> Parcels { get; init; }
+    public DbSet<Branch> Branches { get; init; }
+    public DbSet<ParcelBranch> ParcelBranches { get; init; }
+    public DbSet<ParcelPhoto> ParcelPhotos { get; init; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

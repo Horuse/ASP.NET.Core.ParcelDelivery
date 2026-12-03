@@ -13,11 +13,15 @@ public class ParcelsConfiguration : IEntityTypeConfiguration<Parcel>
         builder.Property(x => x.Id).HasConversion(x => x.Value, x => new ParcelId(x));
 
         builder.Property(x => x.TrackingNumber)
-            .HasColumnType("varchar(20)")
+            .HasColumnType("varchar(255)")
             .IsRequired();
 
         builder.HasIndex(x => x.TrackingNumber)
             .IsUnique();
+
+        builder.Property(x => x.Description)
+            .HasColumnType("varchar(500)")
+            .IsRequired();
 
         builder.Property(x => x.RecipientName)
             .HasColumnType("varchar(255)")
@@ -39,5 +43,21 @@ public class ParcelsConfiguration : IEntityTypeConfiguration<Parcel>
             .HasConversion(new DateTimeUtcConverter())
             .HasDefaultValueSql("timezone('utc', now())")
             .IsRequired();
+
+        builder.Property(x => x.UpdatedAt)
+            .HasConversion(new DateTimeUtcConverter());
+
+        builder.OwnsOne(x => x.Dimensions, dimensions => dimensions.ToJson("dimensions"));
+        builder.Navigation(x => x.Dimensions).IsRequired();
+
+        builder.HasMany(x => x.Route)
+            .WithOne(x => x.Parcel)
+            .HasForeignKey(x => x.ParcelId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasMany(x => x.Photos)
+            .WithOne()
+            .HasForeignKey(x => x.ParcelId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }
