@@ -13,10 +13,12 @@ namespace Api.Controllers;
 public class ParcelsController(ISender sender, IParcelQueries parcelQueries) : ControllerBase
 {
     [HttpGet]
-    public async Task<ActionResult<IReadOnlyList<ParcelDto>>> GetParcels(CancellationToken cancellationToken)
+    public async Task<ActionResult<PagedResultDto<ParcelDto>>> GetParcels(
+        [FromQuery] ParcelsFilterDto filter,
+        CancellationToken cancellationToken)
     {
-        var parcels = await parcelQueries.GetAll(cancellationToken);
-        return parcels.Select(ParcelDto.FromDomainModel).ToList();
+        var parcels = await parcelQueries.GetPage(filter.ToDomainModel(), cancellationToken);
+        return PagedResultDto<ParcelDto>.FromDomainModel(parcels, ParcelDto.FromDomainModel);
     }
 
     [HttpGet("{id:guid}")]
@@ -29,6 +31,18 @@ public class ParcelsController(ISender sender, IParcelQueries parcelQueries) : C
             () => NotFound());
     }
 
+    [HttpGet("track/{trackingNumber}")]
+    public async Task<ActionResult<ParcelTrackingDto>> TrackParcel(
+        string trackingNumber,
+        CancellationToken cancellationToken)
+    {
+        var parcel = await parcelQueries.GetByTrackingNumber(trackingNumber, cancellationToken);
+
+        return parcel.Match<ActionResult<ParcelTrackingDto>>(
+            p => ParcelTrackingDto.FromDomainModel(p),
+            () => NotFound());
+    }
+
     [HttpPost]
     public async Task<ActionResult<ParcelDto>> CreateParcel(
         [FromBody] CreateParcelDto request,
@@ -37,8 +51,11 @@ public class ParcelsController(ISender sender, IParcelQueries parcelQueries) : C
         var input = new CreateParcelCommand
         {
             TrackingNumber = request.TrackingNumber,
+            Description = request.Description,
             RecipientName = request.RecipientName,
-            Weight = request.Weight
+            Weight = request.Weight,
+            BranchIds = request.BranchIds,
+            Dimensions = request.Dimensions?.ToInput()
         };
 
         var result = await sender.Send(input, cancellationToken);
@@ -48,20 +65,22 @@ public class ParcelsController(ISender sender, IParcelQueries parcelQueries) : C
             e => e.ToObjectResult());
     }
 
-    [HttpPut("{id:guid}")]
+    [HttpPut]
     public async Task<ActionResult<ParcelDto>> UpdateParcel(
-        Guid id,
         [FromBody] UpdateParcelDto request,
         CancellationToken cancellationToken)
     {
         var input = new UpdateParcelCommand
         {
-            ParcelId = id,
+            ParcelId = request.Id,
             TrackingNumber = request.TrackingNumber,
+            Description = request.Description,
             RecipientName = request.RecipientName,
             Weight = request.Weight,
             Status = request.Status,
-            ShippedAt = request.ShippedAt
+            ShippedAt = request.ShippedAt,
+            BranchIds = request.BranchIds,
+            Dimensions = request.Dimensions?.ToInput()
         };
 
         var result = await sender.Send(input, cancellationToken);
@@ -83,6 +102,29 @@ public class ParcelsController(ISender sender, IParcelQueries parcelQueries) : C
 
         return result.Match<IActionResult>(
             _ => NoContent(),
+            e => e.ToObjectResult());
+    }
+
+    [HttpPost("{id:guid}/images")]
+    public async Task<ActionResult<ParcelPhotoDto>> UploadImage(
+        Guid id,
+        IFormFile file,
+        CancellationToken cancellationToken)
+    {
+        await using var content = file.OpenReadStream();
+
+        var input = new UploadParcelPhotoCommand
+        {
+            ParcelId = id,
+            OriginalName = file.FileName,
+            Length = file.Length,
+            Content = content
+        };
+
+        var result = await sender.Send(input, cancellationToken);
+
+        return result.Match<ActionResult<ParcelPhotoDto>>(
+            p => StatusCode(StatusCodes.Status201Created, ParcelPhotoDto.FromDomainModel(p)),
             e => e.ToObjectResult());
     }
 }
