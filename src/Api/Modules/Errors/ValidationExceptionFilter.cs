@@ -1,4 +1,5 @@
 using FluentValidation;
+using FluentValidation.Results;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 
@@ -11,11 +12,22 @@ public class ValidationExceptionFilter : IExceptionFilter
         if (context.Exception is not ValidationException exception)
             return;
 
-        var errors = exception.Errors
+        context.Result = new BadRequestObjectResult(exception.Errors.ToValidationProblemDetails());
+        context.ExceptionHandled = true;
+    }
+}
+
+public static class ValidationProblemDetailsExtensions
+{
+    public static ValidationProblemDetails ToValidationProblemDetails(this IEnumerable<ValidationFailure> failures)
+    {
+        var errors = failures
             .GroupBy(x => x.PropertyName)
             .ToDictionary(x => x.Key, x => x.Select(e => e.ErrorMessage).ToArray());
 
-        context.Result = new BadRequestObjectResult(new ValidationProblemDetails(errors));
-        context.ExceptionHandled = true;
+        return new ValidationProblemDetails(errors)
+        {
+            Status = StatusCodes.Status400BadRequest
+        };
     }
 }

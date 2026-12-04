@@ -12,7 +12,7 @@ public static class ParcelErrorFactory
             StatusCode = error switch
             {
                 ParcelAlreadyExistsException => StatusCodes.Status409Conflict,
-                ParcelNotFoundException => StatusCodes.Status404NotFound,
+                ParcelNotFoundException or ParcelBranchesNotFoundException => StatusCodes.Status404NotFound,
                 ParcelUnhandledException => StatusCodes.Status500InternalServerError,
                 _ => throw new NotImplementedException("Parcel error handler is not implemented.")
             }
