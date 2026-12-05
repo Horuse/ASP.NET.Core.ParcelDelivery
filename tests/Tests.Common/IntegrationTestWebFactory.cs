@@ -1,3 +1,4 @@
+using Application.Common.Interfaces.Services;
 using Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -8,6 +9,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Testcontainers.PostgreSql;
+using Tests.Common.Doubles;
 using Xunit;
 
 namespace Tests.Common;
@@ -20,11 +22,20 @@ public class IntegrationTestWebFactory : WebApplicationFactory<Program>, IAsyncL
         .WithPassword("postgres")
         .Build();
 
+    public InMemoryNotificationService NotificationService { get; } = new();
+    public InMemoryFileStorage FileStorage { get; } = new();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.ConfigureTestServices(services =>
         {
             RegisterDatabase(services);
+
+            services.RemoveServiceByType(typeof(INotificationService));
+            services.AddSingleton<INotificationService>(NotificationService);
+
+            services.RemoveServiceByType(typeof(IFileStorage));
+            services.AddSingleton<IFileStorage>(FileStorage);
         }).ConfigureAppConfiguration((_, config) =>
         {
             config
