@@ -6,6 +6,7 @@ using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Tests.Common;
 using Tests.Data.Branches;
+using Tests.Data.Parcels;
 using Xunit;
 
 namespace Api.Tests.Integration.Branches;
@@ -110,6 +111,67 @@ public class BranchesControllerTests : BaseIntegrationTest, IAsyncLifetime
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
+    [Fact]
+    public async Task ShouldGetAllBranches()
+    {
+        // Arrange
+        await Context.Branches.AddAsync(_firstTestBranch);
+        await Context.SaveChangesAsync();
+        Context.ChangeTracker.Clear();
+
+        // Act
+        var response = await Client.GetAsync(BaseRoute);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var branches = await response.Content.ReadFromJsonAsync<List<BranchDto>>();
+        branches.Should().NotBeNull();
+        branches!.Select(x => x.Id).Should()
+            .BeEquivalentTo([_firstTestBranch.Id.Value, _secondTestBranch.Id.Value]);
+    }
+
+    [Fact]
+    public async Task ShouldDeleteBranch()
+    {
+        // Act
+        var response = await Client.DeleteAsync($"{BaseRoute}/{_secondTestBranch.Id}");
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        (await Context.Branches.AnyAsync(x => x.Id == _secondTestBranch.Id)).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ShouldNotDeleteBranchBecauseBranchNotFound()
+    {
+        // Act
+        var response = await Client.DeleteAsync($"{BaseRoute}/{BranchId.New()}");
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        (await Context.Branches.AnyAsync(x => x.Id == _secondTestBranch.Id)).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task ShouldNotDeleteBranchBecauseBranchIsUsedInRoute()
+    {
+        // Arrange
+        await Context.Parcels.AddAsync(ParcelsTestData.FirstTestParcel(_secondTestBranch.Id));
+        await Context.SaveChangesAsync();
+        Context.ChangeTracker.Clear();
+
+        // Act
+        var response = await Client.DeleteAsync($"{BaseRoute}/{_secondTestBranch.Id}");
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+
+        (await Context.Branches.AnyAsync(x => x.Id == _secondTestBranch.Id)).Should().BeTrue();
+    }
+
     public async Task InitializeAsync()
     {
         await Context.Branches.AddAsync(_secondTestBranch);
@@ -120,6 +182,7 @@ public class BranchesControllerTests : BaseIntegrationTest, IAsyncLifetime
 
     public async Task DisposeAsync()
     {
+        await Context.Parcels.ExecuteDeleteAsync();
         await Context.Branches.ExecuteDeleteAsync();
         Context.ChangeTracker.Clear();
     }
