@@ -11,7 +11,7 @@ public static class BranchErrorFactory
         {
             StatusCode = error switch
             {
-                BranchAlreadyExistsException => StatusCodes.Status409Conflict,
+                BranchAlreadyExistsException or BranchInUseException => StatusCodes.Status409Conflict,
                 BranchNotFoundException => StatusCodes.Status404NotFound,
                 BranchUnhandledException => StatusCodes.Status500InternalServerError,
                 _ => throw new NotImplementedException("Branch error handler is not implemented.")

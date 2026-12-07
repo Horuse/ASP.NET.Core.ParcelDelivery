@@ -14,5 +14,8 @@ public class BranchAlreadyExistsException(BranchId branchId)
 public class BranchNotFoundException(BranchId branchId)
     : BranchException(branchId, $"Branch not found under id {branchId}");
 
+public class BranchInUseException(BranchId branchId)
+    : BranchException(branchId, $"Branch {branchId} is used in parcel routes and cannot be deleted");
+
 public class BranchUnhandledException(BranchId branchId, Exception? innerException = null)
     : BranchException(branchId, $"Unhandled exception under id {branchId}", innerException);

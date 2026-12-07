@@ -17,8 +17,10 @@ ASP.NET Core (.NET 10), Clean Architecture, EF Core + PostgreSQL, MediatR, Fluen
 
 | Метод  | Маршрут                            | Опис                                                                  |
 |--------|------------------------------------|-----------------------------------------------------------------------|
+| GET    | `/branches`                        | Список усіх відділень                                                 |
 | POST   | `/branches`                        | Створити відділення                                                   |
 | GET    | `/branches/{id}`                   | Отримати відділення                                                   |
+| DELETE | `/branches/{id}`                   | Видалити відділення (409, якщо воно є в маршруті посилки)             |
 | GET    | `/parcels`                         | Список посилок з маршрутом; фільтри `status`, `branchId`, пагінація `page`, `pageSize` |
 | GET    | `/parcels/{id}`                    | Отримати посилку                                                      |
 | GET    | `/parcels/track/{trackingNumber}`  | Відстеження: статус і маршрут посилки                                 |

@@ -8,6 +8,14 @@ namespace Infrastructure.Persistence.Repositories;
 
 public class BranchRepository(ApplicationDbContext context) : IBranchRepository, IBranchQueries
 {
+    public async Task<IReadOnlyList<Branch>> GetAll(CancellationToken cancellationToken)
+    {
+        return await context.Branches
+            .AsNoTracking()
+            .OrderBy(x => x.Name)
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<Option<Branch>> GetById(BranchId id, CancellationToken cancellationToken)
     {
         var entity = await context.Branches
@@ -34,11 +42,22 @@ public class BranchRepository(ApplicationDbContext context) : IBranchRepository,
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<bool> IsUsedInRoutes(BranchId id, CancellationToken cancellationToken)
+    {
+        return await context.ParcelBranches.AnyAsync(x => x.BranchId == id, cancellationToken);
+    }
+
     public async Task<Branch> Add(Branch branch, CancellationToken cancellationToken)
     {
         await context.Branches.AddAsync(branch, cancellationToken);
         await context.SaveChangesAsync(cancellationToken);
 
         return branch;
+    }
+
+    public async Task Delete(Branch branch, CancellationToken cancellationToken)
+    {
+        context.Branches.Remove(branch);
+        await context.SaveChangesAsync(cancellationToken);
     }
 }
