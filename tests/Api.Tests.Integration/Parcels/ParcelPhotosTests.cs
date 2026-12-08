@@ -63,6 +63,38 @@ public class ParcelPhotosTests : BaseIntegrationTest, IAsyncLifetime
         (await Context.ParcelPhotos.AnyAsync()).Should().BeFalse();
     }
 
+    [Fact]
+    public async Task ShouldGetPhotos()
+    {
+        // Arrange
+        var photo = ParcelsTestData.TestPhoto(_testParcel.Id);
+        await Context.ParcelPhotos.AddAsync(photo);
+        await Context.SaveChangesAsync();
+        Context.ChangeTracker.Clear();
+
+        // Act
+        var response = await Client.GetAsync($"parcels/{_testParcel.Id}/images");
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var photos = await response.Content.ReadFromJsonAsync<List<ParcelPhotoDto>>();
+        var dto = photos.Should().ContainSingle().Subject;
+        dto.Id.Should().Be(photo.Id.Value);
+        dto.OriginalName.Should().Be(photo.OriginalName);
+        dto.Url.Should().Be($"/uploads/{_testParcel.Id}/{photo.Id}.jpg");
+    }
+
+    [Fact]
+    public async Task ShouldNotGetPhotosBecauseParcelNotFound()
+    {
+        // Act
+        var response = await Client.GetAsync($"parcels/{ParcelId.New()}/images");
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
     private static MultipartFormDataContent CreateFileContent(string fileName)
     {
         var file = new ByteArrayContent([1, 2, 3, 4]);
