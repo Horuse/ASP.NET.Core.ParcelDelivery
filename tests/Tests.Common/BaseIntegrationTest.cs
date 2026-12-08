@@ -1,4 +1,3 @@
-using System.Net.Http.Headers;
 using Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,12 +17,9 @@ public abstract class BaseIntegrationTest : IClassFixture<IntegrationTestWebFact
         var scope = factory.Services.CreateScope();
 
         Context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        Client = factory.WithWebHostBuilderMock()
-            .CreateClient(new WebApplicationFactoryClientOptions
-            {
-                AllowAutoRedirect = false
-            });
-
-        Client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(scheme: "TestScheme");
+        Client = factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            AllowAutoRedirect = false
+        });
     }
 }

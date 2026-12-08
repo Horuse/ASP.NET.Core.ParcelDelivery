@@ -172,6 +172,16 @@ public class BranchesControllerTests : BaseIntegrationTest, IAsyncLifetime
         (await Context.Branches.AnyAsync(x => x.Id == _secondTestBranch.Id)).Should().BeTrue();
     }
 
+    [Fact]
+    public async Task ShouldNotGetBranchBecauseIdIsEmpty()
+    {
+        // Act
+        var response = await Client.GetAsync($"{BaseRoute}/{Guid.Empty}");
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
     public async Task InitializeAsync()
     {
         await Context.Branches.AddAsync(_secondTestBranch);

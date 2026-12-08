@@ -392,6 +392,16 @@ public class ParcelsControllerTests : BaseIntegrationTest, IAsyncLifetime
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
+    [Fact]
+    public async Task ShouldNotGetParcelBecauseIdIsEmpty()
+    {
+        // Act
+        var response = await Client.GetAsync($"{BaseRoute}/{Guid.Empty}");
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
     private UpdateParcelDto UpdateRequest(Guid id, string trackingNumber, IReadOnlyList<Guid> branchIds)
         => new(
             Id: id,
