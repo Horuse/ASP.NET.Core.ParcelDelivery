@@ -10,6 +10,7 @@ public static class SetupModule
     {
         services.AddControllers(options =>
         {
+            options.Filters.Add<EmptyRouteIdFilter>();
             options.Filters.Add<ValidationFilter>();
             options.Filters.Add<ValidationExceptionFilter>();
         });
