@@ -64,7 +64,7 @@ public class ParcelPhotosTests : BaseIntegrationTest, IAsyncLifetime
     }
 
     [Fact]
-    public async Task ShouldGetPhotos()
+    public async Task ShouldReturnPhotosWithParcel()
     {
         // Arrange
         var photo = ParcelsTestData.TestPhoto(_testParcel.Id);
@@ -73,26 +73,36 @@ public class ParcelPhotosTests : BaseIntegrationTest, IAsyncLifetime
         Context.ChangeTracker.Clear();
 
         // Act
-        var response = await Client.GetAsync($"parcels/{_testParcel.Id}/images");
+        var response = await Client.GetAsync($"parcels/{_testParcel.Id}");
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.OK);
 
-        var photos = await response.Content.ReadFromJsonAsync<List<ParcelPhotoDto>>();
-        var dto = photos.Should().ContainSingle().Subject;
+        var parcel = await response.Content.ReadFromJsonAsync<ParcelDto>();
+        var dto = parcel!.Photos.Should().ContainSingle().Subject;
         dto.Id.Should().Be(photo.Id.Value);
         dto.OriginalName.Should().Be(photo.OriginalName);
         dto.Url.Should().Be($"/uploads/{_testParcel.Id}/{photo.Id}.jpg");
     }
 
     [Fact]
-    public async Task ShouldNotGetPhotosBecauseParcelNotFound()
+    public async Task ShouldReturnPhotosInParcelsList()
     {
+        // Arrange
+        var photo = ParcelsTestData.TestPhoto(_testParcel.Id);
+        await Context.ParcelPhotos.AddAsync(photo);
+        await Context.SaveChangesAsync();
+        Context.ChangeTracker.Clear();
+
         // Act
-        var response = await Client.GetAsync($"parcels/{ParcelId.New()}/images");
+        var response = await Client.GetAsync("parcels");
 
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var page = await response.Content.ReadFromJsonAsync<PagedResultDto<ParcelDto>>();
+        var parcel = page!.Items.Should().ContainSingle().Subject;
+        parcel.Photos.Select(x => x.Id).Should().Equal(photo.Id.Value);
     }
 
     private static MultipartFormDataContent CreateFileContent(string fileName)
