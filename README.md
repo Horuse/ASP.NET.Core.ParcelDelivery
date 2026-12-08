@@ -27,6 +27,7 @@ ASP.NET Core (.NET 10), Clean Architecture, EF Core + PostgreSQL, MediatR, Fluen
 | POST   | `/parcels`                         | Створити посилку з маршрутом і габаритами (надсилає сповіщення)       |
 | PUT    | `/parcels`                         | Оновити посилку і пересинхронізувати маршрут (в одній транзакції)     |
 | DELETE | `/parcels/{id}`                    | Видалити посилку (маршрут і фото видаляються каскадно)                |
+| GET    | `/parcels/{id}/images`             | Список фото посилки з URL для перегляду                               |
 | POST   | `/parcels/{id}/images`             | Завантажити фото (`multipart/form-data`, поле `file`)                 |
 
 ## Запуск API локально
@@ -41,6 +42,7 @@ dotnet run --project src/Api
 - PostgreSQL піднімається на порту `5433` (див. `docker-compose.yml`).
 - Міграції застосовуються автоматично під час старту.
 - Документація API (Scalar): http://localhost:5163/scalar
+- Завантажені фото зберігаються в `src/Api/uploads/` і доступні за адресою `/uploads/{parcelId}/{photoId}.{ext}`.
 
 ## Запуск тестів
 

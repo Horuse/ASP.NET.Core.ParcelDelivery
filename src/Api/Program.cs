@@ -8,6 +8,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.SetupServices(builder.Configuration);
 builder.Services.AddApplicationServices();
 builder.Services.AddInfrastructureServices(builder.Configuration);
+builder.Services.ResolveFileStorageRoot(builder.Environment);
 
 builder.Services.AddOpenApi();
 
@@ -22,6 +23,7 @@ if (app.Environment.IsDevelopment())
 await app.InitialiseDatabaseAsync();
 
 app.UseCors();
+app.UseUploadedFiles();
 app.MapControllers();
 
 app.Run();

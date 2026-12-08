@@ -4,13 +4,19 @@ using Application.Common.Interfaces.Queries;
 using Application.Parcels.Commands;
 using Domain.Parcels;
 using MediatR;
+using Infrastructure.Services;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
 
 namespace Api.Controllers;
 
 [Route("parcels")]
 [ApiController]
-public class ParcelsController(ISender sender, IParcelQueries parcelQueries) : ControllerBase
+public class ParcelsController(
+    ISender sender,
+    IParcelQueries parcelQueries,
+    IParcelPhotoQueries parcelPhotoQueries,
+    IOptions<FileStorageSettings> fileStorageSettings) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<PagedResultDto<ParcelDto>>> GetParcels(
@@ -105,6 +111,29 @@ public class ParcelsController(ISender sender, IParcelQueries parcelQueries) : C
             e => e.ToObjectResult());
     }
 
+    [HttpGet("{id:guid}/images")]
+    public async Task<ActionResult<IReadOnlyList<ParcelPhotoDto>>> GetImages(
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        var parcelId = new ParcelId(id);
+        var parcel = await parcelQueries.GetById(parcelId, cancellationToken);
+
+        return await parcel.Match(
+            _ => GetPhotos(parcelId, cancellationToken),
+            () => Task.FromResult<ActionResult<IReadOnlyList<ParcelPhotoDto>>>(NotFound()));
+    }
+
+    private async Task<ActionResult<IReadOnlyList<ParcelPhotoDto>>> GetPhotos(
+        ParcelId parcelId,
+        CancellationToken cancellationToken)
+    {
+        var photos = await parcelPhotoQueries.GetByParcelId(parcelId, cancellationToken);
+        var requestPath = fileStorageSettings.Value.RequestPath;
+
+        return photos.Select(x => ParcelPhotoDto.FromDomainModel(x, requestPath)).ToList();
+    }
+
     [HttpPost("{id:guid}/images")]
     public async Task<ActionResult<ParcelPhotoDto>> UploadImage(
         Guid id,
@@ -124,7 +153,8 @@ public class ParcelsController(ISender sender, IParcelQueries parcelQueries) : C
         var result = await sender.Send(input, cancellationToken);
 
         return result.Match<ActionResult<ParcelPhotoDto>>(
-            p => StatusCode(StatusCodes.Status201Created, ParcelPhotoDto.FromDomainModel(p)),
+            p => StatusCode(StatusCodes.Status201Created,
+                ParcelPhotoDto.FromDomainModel(p, fileStorageSettings.Value.RequestPath)),
             e => e.ToObjectResult());
     }
 }
