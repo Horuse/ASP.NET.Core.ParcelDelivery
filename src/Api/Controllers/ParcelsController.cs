@@ -15,7 +15,6 @@ namespace Api.Controllers;
 public class ParcelsController(
     ISender sender,
     IParcelQueries parcelQueries,
-    IParcelPhotoQueries parcelPhotoQueries,
     IOptions<FileStorageSettings> fileStorageSettings) : ControllerBase
 {
     [HttpGet]
@@ -24,7 +23,7 @@ public class ParcelsController(
         CancellationToken cancellationToken)
     {
         var parcels = await parcelQueries.GetPage(filter.ToDomainModel(), cancellationToken);
-        return PagedResultDto<ParcelDto>.FromDomainModel(parcels, ParcelDto.FromDomainModel);
+        return PagedResultDto<ParcelDto>.FromDomainModel(parcels, ToDto);
     }
 
     [HttpGet("{id:guid}")]
@@ -33,7 +32,7 @@ public class ParcelsController(
         var parcel = await parcelQueries.GetById(new ParcelId(id), cancellationToken);
 
         return parcel.Match<ActionResult<ParcelDto>>(
-            p => ParcelDto.FromDomainModel(p),
+            p => ToDto(p),
             () => NotFound());
     }
 
@@ -67,7 +66,7 @@ public class ParcelsController(
         var result = await sender.Send(input, cancellationToken);
 
         return result.Match<ActionResult<ParcelDto>>(
-            p => CreatedAtAction(nameof(GetParcel), new { id = p.Id.Value }, ParcelDto.FromDomainModel(p)),
+            p => CreatedAtAction(nameof(GetParcel), new { id = p.Id.Value }, ToDto(p)),
             e => e.ToObjectResult());
     }
 
@@ -92,7 +91,7 @@ public class ParcelsController(
         var result = await sender.Send(input, cancellationToken);
 
         return result.Match<ActionResult<ParcelDto>>(
-            p => ParcelDto.FromDomainModel(p),
+            p => ToDto(p),
             e => e.ToObjectResult());
     }
 
@@ -109,29 +108,6 @@ public class ParcelsController(
         return result.Match<IActionResult>(
             _ => NoContent(),
             e => e.ToObjectResult());
-    }
-
-    [HttpGet("{id:guid}/images")]
-    public async Task<ActionResult<IReadOnlyList<ParcelPhotoDto>>> GetImages(
-        Guid id,
-        CancellationToken cancellationToken)
-    {
-        var parcelId = new ParcelId(id);
-        var parcel = await parcelQueries.GetById(parcelId, cancellationToken);
-
-        return await parcel.Match(
-            _ => GetPhotos(parcelId, cancellationToken),
-            () => Task.FromResult<ActionResult<IReadOnlyList<ParcelPhotoDto>>>(NotFound()));
-    }
-
-    private async Task<ActionResult<IReadOnlyList<ParcelPhotoDto>>> GetPhotos(
-        ParcelId parcelId,
-        CancellationToken cancellationToken)
-    {
-        var photos = await parcelPhotoQueries.GetByParcelId(parcelId, cancellationToken);
-        var requestPath = fileStorageSettings.Value.RequestPath;
-
-        return photos.Select(x => ParcelPhotoDto.FromDomainModel(x, requestPath)).ToList();
     }
 
     [HttpPost("{id:guid}/images")]
@@ -154,7 +130,11 @@ public class ParcelsController(
 
         return result.Match<ActionResult<ParcelPhotoDto>>(
             p => StatusCode(StatusCodes.Status201Created,
-                ParcelPhotoDto.FromDomainModel(p, fileStorageSettings.Value.RequestPath)),
+                ParcelPhotoDto.FromDomainModel(p, PhotosRequestPath)),
             e => e.ToObjectResult());
     }
+
+    private string PhotosRequestPath => fileStorageSettings.Value.RequestPath;
+
+    private ParcelDto ToDto(Parcel parcel) => ParcelDto.FromDomainModel(parcel, PhotosRequestPath);
 }

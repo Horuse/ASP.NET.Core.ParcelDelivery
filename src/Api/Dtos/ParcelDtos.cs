@@ -33,12 +33,15 @@ public record ParcelDto(
     DateTime CreatedAt,
     DateTime? UpdatedAt,
     ParcelDimensionsDto Dimensions,
-    IReadOnlyList<RouteStopDto> Route)
+    IReadOnlyList<RouteStopDto> Route,
+    IReadOnlyList<ParcelPhotoDto> Photos)
 {
-    public static ParcelDto FromDomainModel(Parcel parcel)
+    public static ParcelDto FromDomainModel(Parcel parcel, string photosRequestPath)
         => new(parcel.Id.Value, parcel.TrackingNumber, parcel.Description, parcel.RecipientName, parcel.Weight,
             parcel.Status, parcel.ShippedAt, parcel.CreatedAt, parcel.UpdatedAt,
-            ParcelDimensionsDto.FromDomainModel(parcel.Dimensions), RouteStopDto.FromRoute(parcel.Route));
+            ParcelDimensionsDto.FromDomainModel(parcel.Dimensions), RouteStopDto.FromRoute(parcel.Route),
+            parcel.Photos.OrderBy(x => x.CreatedAt)
+                .Select(x => ParcelPhotoDto.FromDomainModel(x, photosRequestPath)).ToList());
 }
 
 public record ParcelTrackingDto(

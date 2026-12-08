@@ -44,9 +44,7 @@ public static class ConfigurePersistenceServices
         services.AddScoped<IBranchRepository>(provider => provider.GetRequiredService<BranchRepository>());
         services.AddScoped<IBranchQueries>(provider => provider.GetRequiredService<BranchRepository>());
 
-        services.AddScoped<ParcelPhotoRepository>();
-        services.AddScoped<IParcelPhotoRepository>(provider => provider.GetRequiredService<ParcelPhotoRepository>());
-        services.AddScoped<IParcelPhotoQueries>(provider => provider.GetRequiredService<ParcelPhotoRepository>());
+        services.AddScoped<IParcelPhotoRepository, ParcelPhotoRepository>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
     }
 }

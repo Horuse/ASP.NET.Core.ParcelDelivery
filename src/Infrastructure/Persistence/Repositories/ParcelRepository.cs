@@ -24,6 +24,7 @@ public class ParcelRepository(ApplicationDbContext context) : IParcelRepository,
         var items = await query
             .Include(x => x.Route)
             .ThenInclude(x => x.Branch)
+            .Include(x => x.Photos)
             .OrderByDescending(x => x.CreatedAt)
             .ThenBy(x => x.Id)
             .Skip((filter.Page - 1) * filter.PageSize)
@@ -93,6 +94,8 @@ public class ParcelRepository(ApplicationDbContext context) : IParcelRepository,
     {
         return query
             .Include(x => x.Route)
-            .ThenInclude(x => x.Branch);
+            .ThenInclude(x => x.Branch)
+            .Include(x => x.Photos)
+            .AsSplitQuery();
     }
 }

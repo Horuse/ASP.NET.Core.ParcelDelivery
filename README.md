@@ -21,13 +21,12 @@ ASP.NET Core (.NET 10), Clean Architecture, EF Core + PostgreSQL, MediatR, Fluen
 | POST   | `/branches`                        | Створити відділення                                                   |
 | GET    | `/branches/{id}`                   | Отримати відділення                                                   |
 | DELETE | `/branches/{id}`                   | Видалити відділення (409, якщо воно є в маршруті посилки)             |
-| GET    | `/parcels`                         | Список посилок з маршрутом; фільтри `status`, `branchId`, пагінація `page`, `pageSize` |
-| GET    | `/parcels/{id}`                    | Отримати посилку                                                      |
+| GET    | `/parcels`                         | Список посилок з маршрутом і фото; фільтри `status`, `branchId`, пагінація `page`, `pageSize` |
+| GET    | `/parcels/{id}`                    | Отримати посилку з маршрутом і фото                                   |
 | GET    | `/parcels/track/{trackingNumber}`  | Відстеження: статус і маршрут посилки                                 |
 | POST   | `/parcels`                         | Створити посилку з маршрутом і габаритами (надсилає сповіщення)       |
 | PUT    | `/parcels`                         | Оновити посилку і пересинхронізувати маршрут (в одній транзакції)     |
 | DELETE | `/parcels/{id}`                    | Видалити посилку (маршрут і фото видаляються каскадно)                |
-| GET    | `/parcels/{id}/images`             | Список фото посилки з URL для перегляду                               |
 | POST   | `/parcels/{id}/images`             | Завантажити фото (`multipart/form-data`, поле `file`)                 |
 
 ## Запуск API локально
